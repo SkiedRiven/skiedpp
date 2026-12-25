@@ -18,8 +18,8 @@ using osu.Game.Screens.Select;
 sealed class Lecteur : IDisposable
 {
     static readonly JsonSerializerOptions Json = new() { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull, NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals };
-    static readonly Type TypeJeu = Assembly.Load("osu!").GetType("osu.Desktop.OsuGameDesktop", true);
-    static readonly Dictionary<string, Ruleset> Modes = new[] { "Osu", "Taiko", "Catch", "Mania" }
+    internal static readonly Type TypeJeu = Assembly.Load("osu!").GetType("osu.Desktop.OsuGameDesktop", true);
+    internal static readonly Dictionary<string, Ruleset> Modes = new[] { "Osu", "Taiko", "Catch", "Mania" }
         .Select(n => (Ruleset)Activator.CreateInstance(Assembly.Load("osu.Game.Rulesets." + n).GetTypes().First(t => t.IsSubclassOf(typeof(Ruleset)) && !t.IsAbstract))).ToDictionary(r => r.ShortName);
 
     public string Resume { get; private set; } = "";

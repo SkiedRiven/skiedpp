@@ -75,11 +75,17 @@ sealed class Memoire : IDisposable
         return types.GetValueOrDefault(mt);
     }
 
+    public static FieldInfo Chercher(Type t, string nom)
+    {
+        FieldInfo f = null;
+        for (var x = t; x != null && f == null; x = x.BaseType) f = x.GetField(nom, Tout) ?? x.GetField($"<{nom}>k__BackingField", Tout);
+        return f;
+    }
+
     public FieldInfo Champ(Type t, string nom)
     {
         if (champs.TryGetValue((t, nom), out var f)) return f;
-        for (var x = t; x != null && f == null; x = x.BaseType) f = x.GetField(nom, Tout) ?? x.GetField($"<{nom}>k__BackingField", Tout);
-        return champs[(t, nom)] = f ?? throw new MissingFieldException(t.FullName, nom);
+        return champs[(t, nom)] = Chercher(t, nom) ?? throw new MissingFieldException(t.FullName, nom);
     }
 
     /// Position dans l'objet : les 27 bits bas du second mot de FieldDesc (CoreCLR), plus l'en-tete de 8 octets.

@@ -20,6 +20,7 @@ static class Program
     static volatile string statut = "En attente d'osu!", fond;
     static string dossierOsu;
     static volatile byte[] derniere;
+    static volatile bool incompatible, prevenu;
 
     [STAThread]
     static void Main(string[] args)
@@ -39,7 +40,10 @@ static class Program
         menu.Items.Add("Quitter", null, (_, _) => Application.Exit());
         menu.Opening += (_, _) => ligne.Text = statut;
         icone.ContextMenuStrip = menu;
-        var t = new System.Windows.Forms.Timer { Interval = 1000, Enabled = true }; t.Tick += (_, _) => { var s = statut; icone.Text = s.Length > 120 ? s[..120] : s; };
+        var t = new System.Windows.Forms.Timer { Interval = 1000, Enabled = true }; t.Tick += (_, _) =>
+        {
+            if (incompatible && !prevenu) { prevenu = true; icone.ShowBalloonTip(15000, "Lecteur osu!", "Cette version d'osu! a change : appli a mettre a jour. Tosu prend le relais s'il tourne.", ToolTipIcon.Warning); }
+            var s = statut; icone.Text = s.Length > 120 ? s[..120] : s; };
         Application.Run();
     }
 
@@ -74,7 +78,9 @@ static class Program
                 var version = File.GetLastWriteTimeUtc(dll);
                 if (versionChargee == default) { dossierOsu = Path.GetDirectoryName(dll); AssemblyLoadContext.Default.Resolving += Charger; versionChargee = version; }
                 else if (version != versionChargee) { Journal.Ecrire("osu! mis a jour, redemarrage"); Process.Start(new ProcessStartInfo("cmd.exe", $"/c timeout /t 2 /nobreak >nul & start \"\" \"{Environment.ProcessPath}\"") { CreateNoWindow = true, UseShellExecute = false }); Application.Exit(); return; }
-                Suivre(p);
+                try { Suivre(p); }
+                catch (Exception e) when (e is MissingMemberException or TypeLoadException or TypeInitializationException or FileNotFoundException) { Incompatible([e.Message]); }
+                if (incompatible) while (!p.HasExited) Thread.Sleep(2000);
             }
             catch (Exception e) { statut = "Erreur, voir le journal"; Journal.Ecrire(e.ToString()); Thread.Sleep(5000); }
         }
@@ -87,10 +93,19 @@ static class Program
         return File.Exists(f) ? c.LoadFromStream(new MemoryStream(File.ReadAllBytes(f))) : null;
     }
 
+    static void Incompatible(List<string> soucis)
+    {
+        foreach (var s in soucis) Journal.Ecrire("INCOMPATIBLE : " + s);
+        statut = "osu! a change : appli a mettre a jour"; incompatible = true; derniere = null; fond = null;
+        foreach (var c in clients.Keys) c.Abort(); // l'overlay passe alors sur tosu
+    }
+
     [MethodImpl(MethodImplOptions.NoInlining)] // ses types viennent d'osu! : a ne charger qu'apres Resolving
     static void Suivre(Process p)
     {
-        Journal.Ecrire("chargement");
+        var v = FileVersionInfo.GetVersionInfo(Path.Combine(dossierOsu, "osu.Game.dll")).FileVersion;
+        if (Controle.Lancer() is { Count: > 0 } soucis) { Incompatible(soucis); return; }
+        Journal.Ecrire($"osu! {v} : controle ok");
         using var lecteur = new Lecteur(p, dossierOsu);
         Journal.Ecrire($"attache a osu! ({p.Id})");
         int ratees = 0; string derniereErreur = null;
@@ -102,6 +117,7 @@ static class Program
                 if (lecteur.Lire() is { } json) { derniere = json; fond = lecteur.Fond; statut = lecteur.Resume; ratees = 0; Diffuser(json); }
             }
             catch (LectureRatee) { if (++ratees % 100 == 0) Journal.Ecrire($"{ratees} lectures ratees de suite"); }
+            catch (MissingMemberException) { throw; }
             catch (Exception e) when (e is not OutOfMemoryException) { var m = e.ToString(); if (m != derniereErreur) Journal.Ecrire("lecture : " + (derniereErreur = m)); Thread.Sleep(500); }
             Thread.Sleep(Math.Max(10, 100 - (int)Stopwatch.GetElapsedTime(debut).TotalMilliseconds));
         }
@@ -126,7 +142,7 @@ static class Program
     {
         try
         {
-            if (c.Request.IsWebSocketRequest)
+            if (c.Request.IsWebSocketRequest && !incompatible)
             {
                 var ws = (await c.AcceptWebSocketAsync(null)).WebSocket; clients[ws] = 0;
                 var t = new byte[256]; // garde la connexion et voit la fermeture

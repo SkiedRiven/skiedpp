@@ -7,7 +7,7 @@ Lecture seule : elle n'écrit rien dans le jeu et ne touche pas aux scores.
 
 ## Ce qu'elle a de particulier
 
-- **Pas de table par version.** Les champs sont retrouvés par leur nom, à partir des DLL de l'osu! installé. Une mise à jour du jeu ne casse la lecture que si un champ utilisé est renommé ou déplacé.
+- **Pas de table par version.** Les champs sont retrouvés par leur nom, à partir des DLL de l'osu! installé. À chaque lancement, l'appli contrôle que tout ce qu'elle lit existe encore et que le calcul des pp marche ; sinon elle prévient et coupe sa connexion au lieu d'envoyer des valeurs fausses.
 - **Les pp du jeu.** Le calcul utilise le calculateur d'osu! lui-même, à la même version que ton jeu.
 - **Légère.** Environ 40 Mo de mémoire et moins de 1 % d'un cœur sur un i7-2700K, hors calcul de difficulté au changement de map.
 
