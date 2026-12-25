@@ -26,6 +26,7 @@ sealed class Lecteur : IDisposable
 
     public string Resume { get; private set; } = "";
     public string Fond { get; private set; }
+    public bool FondPret { get; private set; }
     readonly Memoire mem;
     readonly string fichiers;
     ulong jeu;
@@ -205,13 +206,14 @@ sealed class Lecteur : IDisposable
 
     void ChargerFond(string hash, Calcul c, Obj travail)
     {
-        if (c == null || cleFond == hash) return;
+        FondPret = cleFond == hash;
+        if (FondPret || c == null) return;
         string image = null; var nom = c.Carte.Metadata.BackgroundFile;
         foreach (var a in travail["BeatmapSetInfo"]["Files"].Elements())
         {
             var u = new Obj(mem, a, typeof(osu.Game.Models.RealmNamedFileUsage));
             if (string.Equals(u.Texte("Filename"), nom, StringComparison.OrdinalIgnoreCase)) { image = Fichier(u["File"].Texte("Hash")); break; }
         }
-        Fond = image != null && File.Exists(image) ? image : null; cleFond = hash;
+        Fond = image != null && File.Exists(image) ? image : null; cleFond = hash; FondPret = true;
     }
 }

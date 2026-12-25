@@ -20,7 +20,7 @@ static class Program
     static volatile string statut = "En attente d'osu!", fond;
     static string dossierOsu;
     static volatile byte[] derniere;
-    static volatile bool incompatible, prevenu;
+    static volatile bool incompatible, prevenu, fondPret;
 
     [STAThread]
     static void Main(string[] args)
@@ -96,7 +96,7 @@ static class Program
     static void Incompatible(List<string> soucis)
     {
         foreach (var s in soucis) Journal.Ecrire("INCOMPATIBLE : " + s);
-        statut = "osu! a change : appli a mettre a jour"; incompatible = true; derniere = null; fond = null;
+        statut = "osu! a change : appli a mettre a jour"; incompatible = true; derniere = null; fond = null; fondPret = true;
         foreach (var c in clients.Keys) c.Abort(); // l'overlay passe alors sur tosu
     }
 
@@ -114,7 +114,7 @@ static class Program
             var debut = Stopwatch.GetTimestamp();
             try
             {
-                if (lecteur.Lire() is { } json) { derniere = json; fond = lecteur.Fond; statut = lecteur.Resume; ratees = 0; Diffuser(json); }
+                if (lecteur.Lire() is { } json) { derniere = json; fond = lecteur.Fond; fondPret = lecteur.FondPret; statut = lecteur.Resume; ratees = 0; Diffuser(json); }
             }
             catch (LectureRatee) { if (++ratees % 100 == 0) Journal.Ecrire($"{ratees} lectures ratees de suite"); }
             catch (MissingMemberException) { throw; }
@@ -142,6 +142,9 @@ static class Program
     {
         try
         {
+            var image = c.Request.Url.AbsolutePath == "/files/beatmap/background";
+            // l'overlay demande le fond des qu'il voit la map : on attend le bon plutot que de rendre rien ou le precedent
+            for (var i = 0; image && !fondPret && i < 100; i++) await Task.Delay(50);
             if (c.Request.IsWebSocketRequest && !incompatible)
             {
                 var ws = (await c.AcceptWebSocketAsync(null)).WebSocket; clients[ws] = 0;
@@ -150,7 +153,7 @@ static class Program
                 clients.TryRemove(ws, out _); ws.Dispose(); return;
             }
             var r = c.Response; r.Headers["Cache-Control"] = "no-store";
-            if (c.Request.Url.AbsolutePath == "/files/beatmap/background" && fond is { } f)
+            if (image && fondPret && fond is { } f)
             {
                 var b = await File.ReadAllBytesAsync(f); r.ContentType = b.Length > 1 && b[0] == 0x89 ? "image/png" : "image/jpeg"; await r.OutputStream.WriteAsync(b);
             }
