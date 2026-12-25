@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <SatelliteResourceLanguages>fr</SatelliteResourceLanguages>
+    <Osu>$(LOCALAPPDATA)\osulazer\current</Osu>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Diagnostics.Runtime" Version="4.2.751201" />
+    <!-- Jamais copiees : l'appli charge celles de l'osu! installe, donc toujours la meme version que le jeu. -->
+    <Reference Include="osu.Game;osu.Framework;osu.Game.Rulesets.Osu;Newtonsoft.Json;Realm" HintPath="$(Osu)\%(Identity).dll" Private="false" />
+  </ItemGroup>
+</Project>
