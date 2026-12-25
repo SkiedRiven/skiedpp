@@ -42,7 +42,7 @@ static class Program
         icone.ContextMenuStrip = menu;
         var t = new System.Windows.Forms.Timer { Interval = 1000, Enabled = true }; t.Tick += (_, _) =>
         {
-            if (incompatible && !prevenu) { prevenu = true; icone.ShowBalloonTip(15000, "Lecteur osu!", "Cette version d'osu! a change : appli a mettre a jour. Tosu prend le relais s'il tourne.", ToolTipIcon.Warning); }
+            if (incompatible && !prevenu) { prevenu = true; icone.ShowBalloonTip(15000, "Lecteur osu!", "Cette version d'osu! a change : appli a mettre a jour.", ToolTipIcon.Warning); }
             var s = statut; icone.Text = s.Length > 120 ? s[..120] : s; };
         Application.Run();
     }
@@ -97,7 +97,7 @@ static class Program
     {
         foreach (var s in soucis) Journal.Ecrire("INCOMPATIBLE : " + s);
         statut = "osu! a change : appli a mettre a jour"; incompatible = true; derniere = null; fond = null; fondPret = true;
-        foreach (var c in clients.Keys) c.Abort(); // l'overlay passe alors sur tosu
+        foreach (var c in clients.Keys) c.Abort();
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)] // ses types viennent d'osu! : a ne charger qu'apres Resolving
