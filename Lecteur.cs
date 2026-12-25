@@ -2,9 +2,11 @@ using System.Diagnostics;
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using osu.Framework.Bindables;
 using osu.Framework.Screens;
 using osu.Game;
 using osu.Game.Beatmaps;
+using osu.Game.Configuration;
 using osu.Game.Online.API;
 using osu.Game.Rulesets;
 using osu.Game.Rulesets.Mods;
@@ -130,13 +132,36 @@ sealed class Lecteur : IDisposable
         }, Json);
     }
 
-    /// Mods choisis au menu. shortcut: les reglages perso d'un mod (DT a 1,3x) sont ignores au menu, exacts en jeu ; lire ses Bindable si ca manque.
+    /// Mods choisis au menu, avec leurs reglages (DT a 1,3x), au meme format que les scores du jeu.
     string ModsDuMenu(Obj g)
     {
-        var noms = new List<string>();
+        var mods = new List<APIMod>();
         foreach (var a in g["SelectedMods"]["value"].Elements())
-            if (mem.TypeDe(a, true) is { } t && t.IsSubclassOf(typeof(Mod)) && !t.IsAbstract) noms.Add(((Mod)Activator.CreateInstance(t)).Acronym);
-        return noms.Count == 0 ? "" : JsonSerializer.Serialize(noms.Select(a => new { acronym = a }));
+            if (mem.TypeDe(a, true) is { } t && t.IsSubclassOf(typeof(Mod)) && !t.IsAbstract) mods.Add(new APIMod(LireMod(new Obj(mem, a, t))));
+        return mods.Count == 0 ? "" : Newtonsoft.Json.JsonConvert.SerializeObject(mods);
+    }
+
+    static readonly Dictionary<Type, PropertyInfo[]> reglages = [];
+    internal static Mod LireMod(Obj o)
+    {
+        var mod = (Mod)Activator.CreateInstance(o.Type);
+        if (!reglages.TryGetValue(o.Type, out var liste)) // les bool d'abord : « limites etendues » de DA doit etre pose avant ses valeurs
+            liste = reglages[o.Type] = mod.GetSettingsSourceProperties().Select(p => p.Item2).OrderBy(p => p.PropertyType != typeof(Bindable<bool>) && p.PropertyType != typeof(BindableBool)).ToArray();
+        foreach (var p in liste)
+        {
+            var valeur = p.PropertyType.GetProperty("Value", BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly) ?? p.PropertyType.GetProperty("Value");
+            var b = o[p.Name]; var t = valeur.PropertyType; object v;
+            if (t == typeof(double)) v = b.Val<double>("value");
+            else if (t == typeof(float)) v = b.Val<float>("value");
+            else if (t == typeof(int)) v = b.Val<int>("value");
+            else if (t == typeof(bool)) v = b.Val<byte>("value") != 0;
+            else if (t == typeof(float?)) v = b.Val<float?>("value");
+            else if (t == typeof(int?)) v = b.Val<int?>("value");
+            else if (t.IsEnum && Enum.GetUnderlyingType(t) == typeof(int)) v = Enum.ToObject(t, b.Val<int>("value"));
+            else continue;
+            valeur.SetValue(p.GetValue(mod), v);
+        }
+        return mod;
     }
 
     Dictionary<HitResult, int> Statistiques(Obj dico)

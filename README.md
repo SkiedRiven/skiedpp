@@ -41,7 +41,6 @@ Avec tosu lancé en même temps, `node outils/comparer.mjs 40` affiche les écar
 
 - osu!lazer seulement, pas osu!stable.
 - Les pp à 95 % et 99 %, et le « si FC », ne sont calculés qu'en mode osu!.
-- Au menu, un mod réglé à la main (DT à 1,3x) compte avec son réglage par défaut. En jeu, le vrai réglage est lu.
 
 ## Merci
 

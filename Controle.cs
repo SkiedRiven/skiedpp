@@ -6,6 +6,7 @@ using osu.Game.Beatmaps;
 using osu.Game.Models;
 using osu.Game.Rulesets;
 using osu.Game.Rulesets.Mods;
+using osu.Game.Rulesets.Osu.Mods;
 using osu.Game.Rulesets.Scoring;
 using osu.Game.Scoring;
 using osu.Game.Screens.Play;
@@ -52,6 +53,24 @@ static class Controle
             if (!(ss > 1 && Math.Abs(fin - ss) < 0.01 && rate < ss)) soucis.Add($"calcul des pp incoherent (SS {ss:0.##}, en direct {fin:0.##}, avec miss {rate:0.##})");
         }
         catch (Exception e) { soucis.Add("calcul des pp : " + e.Message); }
+        try { Relire(soucis); } catch (Exception e) { soucis.Add("relecture : " + e.Message); }
         return soucis;
+    }
+
+    /// Relit en memoire des objets du jeu dont on connait les valeurs : prouve que les positions sont justes.
+    static void Relire(List<string> soucis)
+    {
+        var dt = new OsuModDoubleTime(); dt.SpeedChange.Value = 1.3;
+        var da = new OsuModDifficultyAdjust(); da.ExtendedLimits.Value = true; da.ApproachRate.Value = 10.7f;
+        var score = new ScoreInfo { MaxCombo = 1234, Accuracy = 0.9876 };
+        using var moi = new Memoire();
+        Obj O(object o) => new(moi, Memoire.AdresseDe(o), o.GetType());
+        Mod l1, l2; int combo; double precision;
+        var fige = GC.TryStartNoGCRegion(8 << 20); // les objets ne doivent pas bouger pendant la lecture
+        try { l1 = Lecteur.LireMod(O(dt)); l2 = Lecteur.LireMod(O(da)); combo = O(score).Val<int>("MaxCombo"); precision = O(score).Val<double>("Accuracy"); }
+        finally { if (fige) try { GC.EndNoGCRegion(); } catch (InvalidOperationException) { } }
+        if (combo != 1234 || precision != 0.9876) soucis.Add($"score mal relu ({combo}, {precision})");
+        if (((OsuModDoubleTime)l1).SpeedChange.Value != 1.3) soucis.Add("reglage de DT mal relu");
+        if (l2 is not OsuModDifficultyAdjust d || d.ApproachRate.Value != 10.7f || d.CircleSize.Value != null) soucis.Add("reglages de DA mal relus");
     }
 }

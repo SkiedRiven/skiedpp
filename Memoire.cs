@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Microsoft.Diagnostics.Runtime;
 
@@ -33,6 +34,10 @@ sealed class Memoire : IDisposable
         ReleverTypes();
     }
 
+    /// Lit notre propre memoire, pour le controle : aucun type a relever.
+    public Memoire() { pid = Environment.ProcessId; poignee = OpenProcess(0x0410, false, pid); }
+    public static unsafe ulong AdresseDe(object o) => *(ulong*)Unsafe.AsPointer(ref o);
+
     public void Dispose() => CloseHandle(poignee);
 
     public unsafe bool Lire(ulong adresse, Span<byte> tampon)
@@ -40,10 +45,10 @@ sealed class Memoire : IDisposable
         fixed (byte* p = tampon) return ReadProcessMemory(poignee, adresse, p, tampon.Length, out var lus) && lus == tampon.Length;
     }
 
-    public T Lire<T>(ulong adresse) where T : unmanaged
+    public T Lire<T>(ulong adresse)
     {
-        Span<T> v = stackalloc T[1];
-        if (adresse < 0x10000 || !Lire(adresse, MemoryMarshal.AsBytes(v))) throw new LectureRatee();
+        Span<T> v = new T[1];
+        if (adresse < 0x10000 || !Lire(adresse, MemoryMarshal.CreateSpan(ref Unsafe.As<T, byte>(ref v[0]), Unsafe.SizeOf<T>()))) throw new LectureRatee();
         return v[0];
     }
 
@@ -131,7 +136,7 @@ readonly record struct Obj(Memoire M, ulong Adresse, Type Type)
             return new Obj(M, a, a == 0 ? f.FieldType : M.TypeDe(a) ?? f.FieldType);
         }
     }
-    public T Val<T>(string champ) where T : unmanaged => M.Lire<T>(Adresse + (ulong)Memoire.Position(M.Champ(Type, champ)));
+    public T Val<T>(string champ) => M.Lire<T>(Adresse + (ulong)Memoire.Position(M.Champ(Type, champ)));
     /// Verifie que l'objet est bien du type attendu : ecarte une lecture faite pendant que le jeu deplace sa memoire.
     public Obj Est<T>() => typeof(T).IsAssignableFrom(M.TypeDe(Adresse)) ? this : throw new LectureRatee();
     public string Texte(string champ)
