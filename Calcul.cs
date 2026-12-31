@@ -22,6 +22,7 @@ sealed class Calcul
     public readonly Dictionary<string, double> PpParPrecision = [];
     public readonly float AR, CS, OD, HP;
     public readonly double Bpm, Debut, Fin;
+    public readonly int[] Courbe;
     List<TimedDifficultyAttributes> parObjet;
     readonly PerformanceCalculator pp;
     readonly Dictionary<HitResult, int> maximum;
@@ -46,12 +47,27 @@ sealed class Calcul
         Bpm = 60000 / Carte.GetMostCommonBeatLength() * Vitesse;
         Debut = Carte.HitObjects.Count > 0 ? Carte.HitObjects[0].StartTime : 0;
         Fin = Carte.HitObjects.Count > 0 ? Carte.HitObjects.Max(o => (o as IHasDuration)?.EndTime ?? o.StartTime) : 0;
+        Courbe = Intensite(Carte.HitObjects.Select(o => (o.StartTime, (o as IHasPosition)?.X ?? 0f, (o as IHasPosition)?.Y ?? 0f)).ToList(), Debut, Fin);
         PpParPrecision["100"] = Pp(maximum, Attributs.MaxCombo, 1, Attributs);
         if (mode.ShortName == "osu") foreach (var a in new[] { 99, 95 })
         {
             var ok = (int)Math.Round(objets * (100 - a) / 100d * 1.5);
             PpParPrecision[a.ToString()] = Pp(Avec(objets - ok, ok, 0, 0), Attributs.MaxCombo, a / 100d, Attributs);
         }
+    }
+
+    /// Silhouette de la map pour l'overlay : 64 valeurs de 0 a 100, cadence des notes et longueur des sauts melangees.
+    internal static int[] Intensite(List<(double t, float x, float y)> notes, double debut, double fin)
+    {
+        const int N = 64; var somme = new double[N];
+        if (notes.Count < 2 || fin <= debut) return new int[N];
+        for (var i = 1; i < notes.Count; i++)
+        {
+            var saut = Math.Sqrt(Math.Pow(notes[i].x - notes[i - 1].x, 2) + Math.Pow(notes[i].y - notes[i - 1].y, 2));
+            somme[Math.Clamp((int)((notes[i].t - debut) / (fin - debut) * N), 0, N - 1)] += 60 + saut;
+        }
+        var doux = Enumerable.Range(0, N).Select(i => (somme[Math.Max(0, i - 1)] + 2 * somme[i] + somme[Math.Min(N - 1, i + 1)]) / 4).ToArray();
+        var max = doux.Max(); return doux.Select(v => max > 0 ? (int)Math.Round(v / max * 100) : 0).ToArray();
     }
 
     /// Plus long : difficulte objet par objet, seulement quand une partie commence.

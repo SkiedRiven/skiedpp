@@ -1,4 +1,4 @@
-# Lecteur osu!
+# SkiedPP
 
 Petite appli Windows qui lit osu!lazer en direct (map, pp, précision, combo, résultat) pour un overlay de stream.
 Lecture seule : elle n'écrit rien dans le jeu et ne touche pas aux scores.

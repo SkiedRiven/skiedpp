@@ -117,6 +117,7 @@ sealed class Lecteur : IDisposable
         string titre = meta.Texte("Title"), titreU = meta.Texte("TitleUnicode"), artiste = meta.Texte("Artist"), artisteU = meta.Texte("ArtistUnicode"), version = info.Texte("DifficultyName");
         if (hash == "") titre = titreU = ""; // l'ecran « pas de map »
         Resume = titre == "" ? "Aucune map" : $"{artiste} - {titre} [{version}]";
+        var mesure = c?.Carte.ControlPointInfo.TimingPointAt(temps);
         return JsonSerializer.SerializeToUtf8Bytes(new
         {
             state = new { number = etat, name = etat switch { 2 => "play", 5 => "selectPlay", 7 => "resultScreen", _ => "menu" } },
@@ -126,7 +127,9 @@ sealed class Lecteur : IDisposable
                 title = titre, titleUnicode = titreU, artist = artiste, artistUnicode = artisteU, version, mapper = c?.Carte.Metadata.Author.Username,
                 isKiai = c?.Carte.ControlPointInfo.EffectPointAt(temps).KiaiMode,
                 stats = c == null ? null : new { stars = new { total = c.Attributs.StarRating }, bpm = new { common = c.Bpm }, ar = new { converted = c.AR }, cs = new { converted = c.CS }, od = new { converted = c.OD }, hp = new { converted = c.HP }, maxCombo = c.Attributs.MaxCombo },
-                time = new { live = Math.Round(temps), firstObject = c?.Debut, lastObject = c?.Fin }
+                time = new { live = Math.Round(temps), firstObject = c?.Debut, lastObject = c?.Fin, rate = c?.Vitesse },
+                beat = mesure == null ? null : new { start = mesure.Time, length = mesure.BeatLength, meter = mesure.TimeSignature.Numerator }, // temps exacts de la musique
+                graph = c?.Courbe
             },
             performance = new { accuracy = c?.PpParPrecision },
             play = partie ?? new { }, resultsScreen = ecranResultat ?? new { }

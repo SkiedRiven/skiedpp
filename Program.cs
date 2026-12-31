@@ -34,7 +34,7 @@ static class Program
         new Thread(Boucle) { IsBackground = true, Priority = ThreadPriority.BelowNormal }.Start();
         if (!args.Contains("--rester")) new Thread(SuivreObs) { IsBackground = true }.Start();
 
-        using var icone = new NotifyIcon { Icon = Icone(), Visible = true, Text = "Lecteur osu!" };
+        using var icone = new NotifyIcon { Icon = Icone(), Visible = true, Text = "SkiedPP" };
         var menu = new ContextMenuStrip(); var ligne = menu.Items.Add(statut); ligne.Enabled = false;
         menu.Items.Add("Ouvrir le journal", null, (_, _) => Process.Start("notepad.exe", Path.Combine(AppContext.BaseDirectory, "lecteur-osu.log")));
         menu.Items.Add("Quitter", null, (_, _) => Application.Exit());
@@ -42,8 +42,8 @@ static class Program
         icone.ContextMenuStrip = menu;
         var t = new System.Windows.Forms.Timer { Interval = 1000, Enabled = true }; t.Tick += (_, _) =>
         {
-            if (incompatible && !prevenu) { prevenu = true; icone.ShowBalloonTip(15000, "Lecteur osu!", "Cette version d'osu! a change : appli a mettre a jour.", ToolTipIcon.Warning); }
-            var s = statut; icone.Text = s.Length > 120 ? s[..120] : s; };
+            if (incompatible && !prevenu) { prevenu = true; icone.ShowBalloonTip(15000, "SkiedPP", "Cette version d'osu! a change : appli a mettre a jour.", ToolTipIcon.Warning); }
+            var s = "SkiedPP : " + statut; icone.Text = s.Length > 120 ? s[..120] : s; };
         Application.Run();
     }
 
